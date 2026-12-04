@@ -42,9 +42,17 @@ tasks:
       - docker compose -p searchbase-dev --project-directory . -f dev/compose/docker-compose.lightpanda.yml down --remove-orphans
 
   lightpanda:update:
-    desc: "Pin the Lightpanda worker to the latest stable upstream browser image"
+    desc: "Pin the Lightpanda worker to the latest stable upstream browser image and commit the change"
     cmds:
       - task: lightpanda-worker:update
+      - |
+        file=lightpanda-worker/Containerfile
+        if git diff --quiet HEAD -- "$file"; then
+          echo "Lightpanda pin unchanged; nothing to commit"
+          exit 0
+        fi
+        version=$(sed -n 's|^FROM lightpanda/browser:v\{0,1\}\([0-9][0-9.]*\)@.*|\1|p' "$file")
+        git commit -m "build(lightpanda): bump to v${version}" -- "$file"
 
   container:login:
     desc: "Login to GHCR"

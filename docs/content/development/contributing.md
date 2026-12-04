@@ -68,15 +68,17 @@ The root `container:build`, `container:build:all`, and `container:push` tasks
 include the Lightpanda worker. The release workflow publishes versioned
 images from a semantic release tag.
 
-Run `task lightpanda:update` from the repository root, or `task update` inside
-`lightpanda-worker/`, to check for a newer stable Lightpanda release and update
-the worker's Containerfile pin. The task requires
-`gh` and Docker Buildx and verifies both amd64 and arm64 before changing the
-version and digest.
+Run `task lightpanda:update` from the repository root to check for a newer
+stable Lightpanda release, update the worker's Containerfile pin, and commit
+the change on the current branch as `build(lightpanda): bump to v<version>`.
+It commits only the Containerfile, does nothing when the pin is already
+current, and never pushes. Run `task update` inside `lightpanda-worker/` to
+update the pin without committing. Both require `gh` and Docker Buildx and
+verify amd64 and arm64 before changing the version and digest.
 
 The [daily update workflow](https://github.com/coolapso/searchbase/blob/main/.github/workflows/update-lightpanda-base.yaml)
-runs the same task each morning and opens a PR when the pin changes. It can also
-be run manually from GitHub Actions.
+runs the non-committing worker task each morning and opens a PR when the pin
+changes. It can also be run manually from GitHub Actions.
 
 ## AI Disclosure & Contribution Policy
 
