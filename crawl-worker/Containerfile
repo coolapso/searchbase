@@ -2,9 +2,10 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install system dependencies for Playwright/crawl4ai
+# Install system dependencies for Playwright/crawl4ai.
+# libatomic1: Playwright's bundled Node driver links against it (since 1.65).
 RUN apt-get update && apt-get install -y \
-    wget gnupg \
+    wget gnupg libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
