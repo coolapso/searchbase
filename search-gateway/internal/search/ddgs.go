@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -94,16 +95,32 @@ func (p *DDGSProvider) Search(ctx context.Context, req Request) (Results, error)
 		return nil, errMsg
 	}
 
-	results := make(Results, len(ddgsResults.Results))
-	for i, r := range ddgsResults.Results {
-		results[i] = Result{
+	// Some of DDGS's engines return links relative to the engine's own site,
+	// which lead nowhere for our callers.
+	results := make(Results, 0, len(ddgsResults.Results))
+	for _, r := range ddgsResults.Results {
+		if !isWebURL(r.Href) {
+			continue
+		}
+		results = append(results, Result{
 			Title:   r.Title,
 			URL:     r.Href,
 			Snippet: r.Body,
-		}
+		})
+	}
+	if len(results) == 0 && len(ddgsResults.Results) > 0 {
+		errMsg := fmt.Errorf("ddgs search provider returned no usable links")
+		span.RecordError(errMsg)
+		span.SetStatus(codes.Error, "no usable links")
+		return nil, errMsg
 	}
 
 	return results, nil
+}
+
+func isWebURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
 func (p *DDGSProvider) newRequest(ctx context.Context, req Request) (*http.Request, error) {

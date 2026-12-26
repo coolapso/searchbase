@@ -265,6 +265,8 @@ DDGS supports multiple search engines through a small Python service. It is a go
 
 The `engine` request field applies when using this backend. Examples include `auto`, `google`, `duckduckgo`, `bing`, `brave`, and other DDGS-supported backends.
 
+Some DDGS engines, `brave` for example, can return links that aren't full web addresses. Searchbase drops those results. If none are left, the search fails, so another provider is asked if you [configured several](#using-several-providers).
+
 ## SearXNG Backend
 
 `searxng` connects Searchbase to an external SearXNG instance.
