@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"fmt"
 	"strings"
 	"time"
 
@@ -13,7 +12,7 @@ import (
 type Settings struct {
 	port               string
 	crawlWorkerAddress string
-	searchProvider     *SearchProvider
+	search             *Search
 	ginMode            string
 	address            string
 	logLevel           string
@@ -21,28 +20,14 @@ type Settings struct {
 	mcp                *Mcp
 }
 
-type providerSpec struct {
-	addressEnv string
-	tokenEnv   string
-}
-
-var providerSpecs = map[string]providerSpec{
-	"searchbase_ddg": {},
-	"ddgs":           {addressEnv: "DDGS_PROVIDER_ADDRESS"},
-	"searxng":        {addressEnv: "SEARXNG_PROVIDER_ADDRESS"},
-	"brave":          {tokenEnv: "BRAVE_API_TOKEN"},
-	"mojeek":         {tokenEnv: "MOJEEK_API_KEY"},
-	"staan":          {tokenEnv: "STAAN_API_KEY"},
-}
-
-func (s *Settings) Port() string                    { return s.port }
-func (s *Settings) CrawlWorkerAddress() string      { return s.crawlWorkerAddress }
-func (s *Settings) SearchProvider() *SearchProvider { return s.searchProvider }
-func (s *Settings) GinMode() string                 { return s.ginMode }
-func (s *Settings) Address() string                 { return s.address }
-func (s *Settings) LogLevel() string                { return s.logLevel }
-func (s *Settings) Otel() *Otel                     { return s.otel }
-func (s *Settings) Mcp() *Mcp                       { return s.mcp }
+func (s *Settings) Port() string               { return s.port }
+func (s *Settings) CrawlWorkerAddress() string { return s.crawlWorkerAddress }
+func (s *Settings) Search() *Search            { return s.search }
+func (s *Settings) GinMode() string            { return s.ginMode }
+func (s *Settings) Address() string            { return s.address }
+func (s *Settings) LogLevel() string           { return s.logLevel }
+func (s *Settings) Otel() *Otel                { return s.otel }
+func (s *Settings) Mcp() *Mcp                  { return s.mcp }
 
 // NewSettings loads SEARCHBASE_* environment variables, applies defaults, and
 // validates provider, tracing and mcp configuration.
@@ -54,30 +39,16 @@ func NewSettings() (*Settings, error) {
 	v.SetDefault("PORT", "8080")
 	v.SetDefault("CRAWL_WORKER_ADDRESS", "http://localhost:8000")
 	v.SetDefault("SEARCH_PROVIDER", "searchbase_ddg")
+	v.SetDefault("SEARCH_MODE", SearchModeFallback)
+	v.SetDefault("SEARCH_PROVIDER_TIMEOUT", 5)
 	v.SetDefault("LOG_LEVEL", "error")
 	v.SetDefault("ENVIRONMENT", "production")
 	v.SetDefault("MCP_HEARTBEAT_ENABLED", false)
 	v.SetDefault("MCP_HEARTBEAT_INTERVAL", 60)
 
-	providerName := v.GetString("SEARCH_PROVIDER")
-	if _, ok := providerSpecs[providerName]; !ok {
-		return nil, fmt.Errorf("unsupported search provider: %s", providerName)
-	}
-
-	var providerAddress string
-	var token string
-	if providerSpecs[providerName].addressEnv != "" {
-		providerAddress = v.GetString(providerSpecs[providerName].addressEnv)
-		if providerAddress == "" {
-			return nil, fmt.Errorf("provider address not set: searchbase provider %s requires SEARCHBASE_%s", providerName, providerSpecs[providerName].addressEnv)
-		}
-	}
-
-	if providerSpecs[providerName].tokenEnv != "" {
-		token = v.GetString(providerSpecs[providerName].tokenEnv)
-		if token == "" {
-			return nil, fmt.Errorf("provider API Token not set: searchbase provider %s requires SEARCHBASE_%s", providerName, providerSpecs[providerName].tokenEnv)
-		}
+	searchSettings, err := newSearch(v)
+	if err != nil {
+		return nil, err
 	}
 
 	s := &Settings{
@@ -86,11 +57,7 @@ func NewSettings() (*Settings, error) {
 		address:            v.GetString("ADDRESS"),
 		logLevel:           strings.ToLower(v.GetString("LOG_LEVEL")),
 		ginMode:            gin.ReleaseMode,
-		searchProvider: &SearchProvider{
-			name:    providerName,
-			address: providerAddress,
-			token:   token,
-		},
+		search:             searchSettings,
 		otel: &Otel{
 			tracing: &Tracing{
 				enabled:  v.GetBool("TRACING_ENABLED"),

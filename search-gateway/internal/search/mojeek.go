@@ -87,7 +87,7 @@ func (p *MojeekProvider) Search(ctx context.Context, req Request) (Results, erro
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		errMsg := fmt.Errorf("mojeek search provider returned status %d", resp.StatusCode)
+		errMsg := &statusError{provider: "mojeek", status: resp.StatusCode}
 		span.RecordError(errMsg)
 		span.SetStatus(codes.Error, "non-200 response")
 		return nil, errMsg

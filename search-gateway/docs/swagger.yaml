@@ -34,9 +34,19 @@ definitions:
       limit:
         example: 3
         type: integer
+      mode:
+        enum:
+        - fallback
+        - round_robin
+        - aggregate
+        example: fallback
+        type: string
       page:
         example: 1
         type: integer
+      provider:
+        example: staan
+        type: string
       query:
         example: who is the president
         type: string
@@ -148,6 +158,7 @@ paths:
       description: |-
         Use this tool to search the internet for a general query. Do NOT use this if you already have a specific URL.
         Staan returns up to ten results per page; smaller positive limits truncate locally. It supports us-en, fr-fr and de-de regions and pages 1-4 (higher pages cap at 4). Other and empty regions use us-en. Staan ignores engine, timelimit and safesearch; queries over 400 characters are rejected upstream.
+        With several providers configured, mode chooses how they are used: fallback asks them in order until one answers, round_robin takes turns, aggregate asks all of them and merges the results (one upstream call per provider). provider uses that one only, with no fallback.
       operationId: webSearch
       parameters:
       - description: Search request payload
@@ -161,12 +172,17 @@ paths:
       responses:
         "200":
           description: OK
+          headers:
+            X-Searchbase-Providers:
+              description: The providers that answered, separated by commas
+              type: string
           schema:
             items:
               $ref: '#/definitions/search.Result'
             type: array
         "400":
-          description: Bad Request
+          description: Invalid request, missing query, or a provider or mode this
+            server doesn't have
           schema:
             $ref: '#/definitions/api.ErrorResponse'
         "500":

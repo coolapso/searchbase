@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	swaggerFiles "github.com/swaggo/files"
@@ -50,6 +52,15 @@ func NewAPIServer(provider search.SearchProvider, scraperClient *scraper.Scraper
 	}
 }
 
+// providersHeader names the providers that answered a search, separated by
+// commas, for callers that treat an aggregated search differently.
+const providersHeader = "X-Searchbase-Providers"
+
+// detailedSearcher is a search provider that says which providers answered.
+type detailedSearcher interface {
+	SearchDetailed(ctx context.Context, req search.Request) (search.Response, error)
+}
+
 // RegisterRoutes mounts the versioned REST API routes.
 func (s *APIServer) RegisterRoutes(r *gin.RouterGroup) {
 	r.POST("/search", s.HandleSearch)
@@ -82,12 +93,14 @@ func (s *APIServer) HandleHealth(c *gin.Context) {
 // @ID webSearch
 // @Description Use this tool to search the internet for a general query. Do NOT use this if you already have a specific URL.
 // @Description Staan returns up to ten results per page; smaller positive limits truncate locally. It supports us-en, fr-fr and de-de regions and pages 1-4 (higher pages cap at 4). Other and empty regions use us-en. Staan ignores engine, timelimit and safesearch; queries over 400 characters are rejected upstream.
+// @Description With several providers configured, mode chooses how they are used: fallback asks them in order until one answers, round_robin takes turns, aggregate asks all of them and merges the results (one upstream call per provider). provider uses that one only, with no fallback.
 // @Tags Search
 // @Accept json
 // @Produce json
 // @Param request body search.Request true "Search request payload"
 // @Success 200 {object} search.Results
-// @Failure 400 {object} ErrorResponse
+// @Header 200 {string} X-Searchbase-Providers "The providers that answered, separated by commas"
+// @Failure 400 {object} ErrorResponse "Invalid request, missing query, or a provider or mode this server doesn't have"
 // @Failure 502 {object} ErrorResponse "Safe provider-specific error for upstream request, status or response failures"
 // @Failure 500 {object} ErrorResponse
 // @Router /api/v1/search [post]
@@ -105,15 +118,30 @@ func (s *APIServer) HandleSearch(c *gin.Context) {
 
 	req.Normalize()
 
-	results, err := s.SearchProvider.Search(c.Request.Context(), req)
+	resp, err := s.search(c.Request.Context(), req)
+	var requestErr *search.RequestError
+	if errors.As(err, &requestErr) {
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: requestErr.Error()})
+		return
+	}
 	if err != nil {
 		s.logger.Error("search provider error", "error", err)
 		c.JSON(http.StatusBadGateway, ErrorResponse{Error: err.Error()})
 		return
 	}
 
-	// Respond
-	c.JSON(http.StatusOK, results)
+	if len(resp.Providers) > 0 {
+		c.Header(providersHeader, strings.Join(resp.Providers, ","))
+	}
+	c.JSON(http.StatusOK, resp.Results)
+}
+
+func (s *APIServer) search(ctx context.Context, req search.Request) (search.Response, error) {
+	if detailed, ok := s.SearchProvider.(detailedSearcher); ok {
+		return detailed.SearchDetailed(ctx, req)
+	}
+	results, err := s.SearchProvider.Search(ctx, req)
+	return search.Response{Results: results}, err
 }
 
 // @Summary Get a website content

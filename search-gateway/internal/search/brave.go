@@ -103,7 +103,7 @@ func (b *BraveProvider) Search(ctx context.Context, req Request) (Results, error
 	defer httpResp.Body.Close()
 
 	if httpResp.StatusCode != http.StatusOK {
-		errMsg := fmt.Errorf("brave search provider returned status %d", httpResp.StatusCode)
+		errMsg := &statusError{provider: "brave", status: httpResp.StatusCode}
 		span.RecordError(errMsg)
 		span.SetStatus(codes.Error, fmt.Sprintf("unexpected status code: %d", httpResp.StatusCode))
 		return nil, errMsg

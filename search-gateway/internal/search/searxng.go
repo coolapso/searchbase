@@ -77,7 +77,7 @@ func (p *SearxngProvider) Search(ctx context.Context, req Request) (Results, err
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		errMsg := fmt.Errorf("searxng search provider returned status %d", resp.StatusCode)
+		errMsg := &statusError{provider: "searxng", status: resp.StatusCode}
 		span.RecordError(errMsg)
 		span.SetStatus(codes.Error, "non-200 response")
 		return nil, errMsg

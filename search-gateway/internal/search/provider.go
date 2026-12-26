@@ -17,6 +17,8 @@ type Request struct {
 	Region     string `json:"region,omitempty" example:"wt-wt" description:"The region to search in (e.g., 'wt-wt', 'us-en'). Staan supports us-en, fr-fr, de-de; other values use us-en."`
 	TimeLimit  string `json:"timelimit,omitempty" example:"d" description:"Time limit for the search ('d' for day, 'w' for week, 'm' for month, 'y' for year). Leave empty for no limit. Ignored by Staan."`
 	SafeSearch string `json:"safesearch,omitempty" example:"moderate" description:"Safe search filtering ('on', 'moderate', 'off'). Ignored by Staan."`
+	Provider   string `json:"provider,omitempty" example:"staan" description:"Use only this configured provider, with no fallback to another. Omit to use the server's search mode."`
+	Mode       string `json:"mode,omitempty" enums:"fallback,round_robin,aggregate" example:"fallback" description:"How to use the configured providers, for this search: 'fallback', 'round_robin' or 'aggregate'. Omit to use the server's search mode. Ignored when provider is set."`
 	Page       int    `json:"page,omitempty" example:"1" description:"The page number of results to fetch. Staan uses pages 1-4, caps higher values at 4, and treats omitted or nonpositive values as page 1."`
 }
 
@@ -34,6 +36,25 @@ type Results []Result
 type SearchProvider interface {
 	Search(ctx context.Context, request Request) (Results, error)
 }
+
+// statusError is a provider's non-success HTTP status. Its message is safe to
+// return to clients.
+type statusError struct {
+	provider string
+	status   int
+}
+
+func (e *statusError) Error() string {
+	return fmt.Sprintf("%s search provider returned status %d", e.provider, e.status)
+}
+
+// RequestError reports a search request that cannot be served as asked. Its
+// message is safe to return to clients.
+type RequestError struct {
+	message string
+}
+
+func (e *RequestError) Error() string { return e.message }
 
 // Normalize applies gateway-wide defaults that are independent of any provider.
 // Provider-specific bounds and translations should stay in provider code.

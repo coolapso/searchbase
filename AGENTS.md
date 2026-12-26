@@ -33,6 +33,11 @@ The front-facing orchestrator. Built in Go for high concurrency, low memory foot
 
 *   **Staan backend:** `SEARCHBASE_SEARCH_PROVIDER=staan` requires `SEARCHBASE_STAAN_API_KEY`. The gateway calls `GET https://api.staan.ai/v2/search/web` with Bearer authentication, mapping `web.results` to title/URL/snippet. `us-en`, `fr-fr`, and `de-de` map to markets `en-us`, `fr-fr`, and `de-de`; unsupported/empty regions send `en-us`, because Staan has no worldwide market and its own default is `fr-fr`. Pages above 1 map to offsets 10/20/30, capped at page 4; nonpositive pages use the first page. Staan always retrieves ten results; smaller positive limits truncate locally. Engine, time limit, and safe search are ignored. Queries over 400 characters fail upstream and surface as safe provider errors (REST 502). No automatic page extraction is requested.
 
+*   **Several providers:** `SEARCHBASE_SEARCH_PROVIDER` takes a comma-separated list in order of preference. `search.Router` (`internal/search/router.go`) is always the gateway's `SearchProvider`, also with one backend, which it only passes through. `SEARCHBASE_SEARCH_MODE` is `fallback` (default), `round_robin` (smooth weighted, `SEARCHBASE_SEARCH_PROVIDER_WEIGHTS=staan=3,mojeek=1`) or `aggregate`; REST requests override it with `mode`, or pin one backend with `provider`, which never falls back because the caller chose who gets the query. MCP `web_search` deliberately offers neither: an agent must not multiply upstream cost by itself. Unknown values are a `*search.RequestError` (REST 400).
+    *   With more than one backend, each call is limited by `SEARCHBASE_SEARCH_PROVIDER_TIMEOUT` (seconds, default `5`). A failed backend is tried last for 30 seconds (in memory, per replica); a canceled caller or a refused query (`400`, `413`, `414`, `422`) doesn't count against it. Empty results are an answer and never fall back. Backends must return `*statusError` for non-success statuses, and an error, never empty results, when the upstream reports a failure in a `200` body (Mojeek does).
+    *   `aggregate` (`internal/search/merge.go`) asks all healthy backends at once and merges with reciprocal rank fusion (`k=60`) over normalized URLs, ten results unless `limit` is set. With a time limit it leaves out backends that ignore it (`ignoresTimeLimit`; update it with a new backend). The others are asked only if none answers.
+    *   REST responses name the backends that answered in `X-Searchbase-Providers`.
+
 ### B. Component 2: `crawl-worker` (Python)
 The internal heavy-lifter. Completely hidden from the outside world.
 *   **Role:** Headless browser, DOM cleaner, Markdown converter.
@@ -101,7 +106,9 @@ The internal heavy-lifter. Completely hidden from the outside world.
   }
 ]
 ```
-**Errors:** `400` for invalid request payload or missing `query`; `502` for upstream provider failures with safe provider-specific messages that do not include search queries, request bodies, tokens, or raw upstream URLs; `500` for unexpected gateway failures.
+Optional `provider` and `mode` choose among several configured providers (section 2.A).
+
+**Errors:** `400` for invalid request payload, missing `query`, or an unknown `provider` or `mode`; `502` for upstream provider failures with safe provider-specific messages that do not include search queries, request bodies, tokens, or raw upstream URLs; `500` for unexpected gateway failures.
 
 **Endpoint:** `POST /api/v1/fetch`
 **Request:**
@@ -122,7 +129,7 @@ The internal heavy-lifter. Completely hidden from the outside world.
 ```
 
 ### Go Gateway MCP Server Tools
-*   **`web_search`**: Searches the web using the configured gateway search provider and returns the top results. Takes `query`, optional `limit`, `engine` (requires `ddgs` or `searxng` provider), `region`, `timelimit`, `safesearch`, and `page` arguments. `limit` is an optional upper bound; omitted or `0` uses the provider or search engine default. Brave maps supported country-language style `region` values such as `us-en` to Brave `country=US` and `search_lang=en`; unsupported country or language parts are omitted. Mojeek maps `limit` to `t`, maps `timelimit` values `d`, `m`, and `y` to `since`, intentionally does not support `w`, and intentionally does not support `page` yet. Provider failures are returned as safe provider-specific messages without exposing search queries, request bodies, tokens, or raw upstream URLs.
+*   **`web_search`**: Searches the web using the configured gateway search provider and returns the top results. Takes `query`, optional `limit`, `engine` (requires `ddgs` or `searxng` provider), `region`, `timelimit`, `safesearch`, and `page` arguments. `limit` is an optional upper bound; omitted or `0` uses the provider or search engine default. Brave maps supported country-language style `region` values such as `us-en` to Brave `country=US` and `search_lang=en`; unsupported country or language parts are omitted. Mojeek maps `limit` to `t`, maps `timelimit` values `d`, `m`, and `y` to `since`, intentionally does not support `w`, and maps `page` to `s`, the 1-based position of the first result. Provider failures are returned as safe provider-specific messages without exposing search queries, request bodies, tokens, or raw upstream URLs.
 *   **`fetch_url`**: Fetches a single URL directly and returns its content as Markdown. Takes `url` and `js_render` arguments.
 
 ### Python Worker Internal API
@@ -216,8 +223,8 @@ To ensure reliable and fast multi-architecture builds, the project strictly adhe
 - [x] **Mojeek Search API Provider:** Implement native Go support for the official Mojeek Search API. Configure with `SEARCHBASE_SEARCH_PROVIDER=mojeek` and `SEARCHBASE_MOJEEK_API_KEY`.
 - [x] **Staan Web Search API Provider:** Native Go backend configured with `SEARCHBASE_SEARCH_PROVIDER=staan` and `SEARCHBASE_STAAN_API_KEY`.
 - [ ] **Additional Native Cloud Providers:** Implement native Go support for other major search engine APIs when viable (Google Search API, Bing, etc.).
-- [ ] **Engine Selection:** Allow clients to select specific search engines via the API.
-- [ ] **Result Aggregation:** Support searching from multiple search engines concurrently and aggregating/deduplicating the results.
+- [x] **Provider Selection:** REST clients choose a configured provider with `provider`.
+- [x] **Several Providers:** Fallback, weighted round robin, and merged, deduplicated results (`SEARCHBASE_SEARCH_MODE`, `mode`).
 
 ### Phase 3: Enterprise Features & Observability
 - [x] **Structured Logging:** Implemented privacy-focused structured JSON logging via Gin middleware at `internal/middlewares/ginslogger.go`. Logs exclude all personal data (IP addresses, user agents, query parameters) and prevent user correlation.

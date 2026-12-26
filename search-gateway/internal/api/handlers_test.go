@@ -230,3 +230,34 @@ func TestFetchFailureCategories(t *testing.T) {
 		}
 	}
 }
+
+type detailedMockProvider struct {
+	MockSearchProvider
+	resp search.Response
+	err  error
+}
+
+func (m *detailedMockProvider) SearchDetailed(context.Context, search.Request) (search.Response, error) {
+	return m.resp, m.err
+}
+
+func TestHandleSearchDetailed(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	post := func(provider search.SearchProvider) *httptest.ResponseRecorder {
+		router := gin.New()
+		NewAPIServer(provider, scraper.NewScraperClient("http://example.com"), slog.Default()).RegisterRoutes(router.Group("/api/v1"))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/search", strings.NewReader(`{"query":"q","mode":"aggregate"}`)))
+		return w
+	}
+
+	w := post(&detailedMockProvider{resp: search.Response{Results: search.Results{}, Providers: []string{"staan", "mojeek"}}})
+	if w.Code != http.StatusOK || w.Header().Get("X-Searchbase-Providers") != "staan,mojeek" {
+		t.Errorf("Expected 200 naming both providers, got %d and %q", w.Code, w.Header().Get("X-Searchbase-Providers"))
+	}
+
+	if w := post(&detailedMockProvider{err: &search.RequestError{}}); w.Code != http.StatusBadRequest {
+		t.Errorf("Expected 400 for a request the server can't serve, got %d", w.Code)
+	}
+}

@@ -81,7 +81,7 @@ func (p *StaanProvider) Search(ctx context.Context, req Request) (Results, error
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		errMsg := fmt.Errorf("staan search provider returned status %d", resp.StatusCode)
+		errMsg := &statusError{provider: "staan", status: resp.StatusCode}
 		span.RecordError(errMsg)
 		span.SetStatus(codes.Error, "non-200 response")
 		return nil, errMsg

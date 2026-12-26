@@ -34,8 +34,8 @@ func TestNewSettings_Defaults(t *testing.T) {
 		t.Errorf("Expected default log level error, got %s", s.LogLevel())
 	}
 
-	if s.SearchProvider().Name() != "searchbase_ddg" {
-		t.Errorf("Expected default search provider searchbase_ddg, got %s", s.SearchProvider().Name())
+	if s.Search().Providers()[0].Name() != "searchbase_ddg" {
+		t.Errorf("Expected default search provider searchbase_ddg, got %s", s.Search().Providers()[0].Name())
 	}
 
 	if s.Mcp().HeartbeatEnabled() {
@@ -78,12 +78,12 @@ func TestNewSettings_EnvVars(t *testing.T) {
 		t.Errorf("Expected gin mode %s, got %s", gin.DebugMode, s.GinMode())
 	}
 
-	if s.SearchProvider().Name() != "ddgs" {
-		t.Errorf("Expected search provider ddgs, got %s", s.SearchProvider().Name())
+	if s.Search().Providers()[0].Name() != "ddgs" {
+		t.Errorf("Expected search provider ddgs, got %s", s.Search().Providers()[0].Name())
 	}
 
-	if s.SearchProvider().Address() != "http://ddgs-service:8002" {
-		t.Errorf("Expected ddgs address http://ddgs-service:8002, got %s", s.SearchProvider().Address())
+	if s.Search().Providers()[0].Address() != "http://ddgs-service:8002" {
+		t.Errorf("Expected ddgs address http://ddgs-service:8002, got %s", s.Search().Providers()[0].Address())
 	}
 
 	if !s.Mcp().HeartbeatEnabled() {
@@ -240,6 +240,63 @@ func TestNewSettings_McpHeartbeatAcceptedIntervals(t *testing.T) {
 
 			if s.Mcp().HeartbeatInterval() != tt.expectedInterval {
 				t.Errorf("Expected mcp heartbeat interval %s, got %s", tt.expectedInterval, s.Mcp().HeartbeatInterval())
+			}
+		})
+	}
+}
+
+func TestNewSettings_SeveralProviders(t *testing.T) {
+	t.Setenv("SEARCHBASE_SEARCH_PROVIDER", "staan, mojeek")
+	t.Setenv("SEARCHBASE_STAAN_API_KEY", "s")
+	t.Setenv("SEARCHBASE_MOJEEK_API_KEY", "m")
+	t.Setenv("SEARCHBASE_SEARCH_MODE", "round_robin")
+	t.Setenv("SEARCHBASE_SEARCH_PROVIDER_WEIGHTS", "staan=3")
+	t.Setenv("SEARCHBASE_SEARCH_PROVIDER_TIMEOUT", "8")
+
+	s, err := NewSettings()
+	if err != nil {
+		t.Fatalf("Failed to create settings: %v", err)
+	}
+
+	search := s.Search()
+	if got := strings.Join(search.ProviderNames(), ","); got != "staan,mojeek" {
+		t.Errorf("Expected staan,mojeek, got %s", got)
+	}
+	if search.Providers()[0].Token() != "s" || search.Providers()[1].Token() != "m" {
+		t.Error("Expected each provider to have its own token")
+	}
+	if search.Providers()[0].Weight() != 3 || search.Providers()[1].Weight() != 1 {
+		t.Errorf("Expected weights 3 and 1, got %d and %d", search.Providers()[0].Weight(), search.Providers()[1].Weight())
+	}
+	if search.Mode() != SearchModeRoundRobin || search.ProviderTimeout() != 8*time.Second {
+		t.Errorf("Unexpected mode %s or timeout %s", search.Mode(), search.ProviderTimeout())
+	}
+}
+
+func TestNewSettings_SeveralProvidersValidationErrors(t *testing.T) {
+	tests := []struct {
+		name, provider, mode, weights, timeout, expected string
+	}{
+		{name: "second provider without a key", provider: "searchbase_ddg,staan", expected: "requires SEARCHBASE_STAAN_API_KEY"},
+		{name: "same provider twice", provider: "searchbase_ddg,searchbase_ddg", expected: "set twice"},
+		{name: "trailing comma", provider: "searchbase_ddg,", expected: "unsupported search provider"},
+		{name: "unknown mode", provider: "searchbase_ddg", mode: "random", expected: "SEARCHBASE_SEARCH_MODE"},
+		{name: "weight of zero", provider: "searchbase_ddg", weights: "searchbase_ddg=0", expected: "SEARCHBASE_SEARCH_PROVIDER_WEIGHTS"},
+		{name: "weight without a value", provider: "searchbase_ddg", weights: "searchbase_ddg", expected: "SEARCHBASE_SEARCH_PROVIDER_WEIGHTS"},
+		{name: "weight of another provider", provider: "searchbase_ddg", weights: "mojeek=2", expected: "mojeek is not in"},
+		{name: "timeout of zero", provider: "searchbase_ddg", timeout: "0", expected: "SEARCHBASE_SEARCH_PROVIDER_TIMEOUT"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("SEARCHBASE_SEARCH_PROVIDER", tt.provider)
+			t.Setenv("SEARCHBASE_SEARCH_MODE", tt.mode)
+			t.Setenv("SEARCHBASE_SEARCH_PROVIDER_WEIGHTS", tt.weights)
+			t.Setenv("SEARCHBASE_SEARCH_PROVIDER_TIMEOUT", tt.timeout)
+
+			_, err := NewSettings()
+			if err == nil || !strings.Contains(err.Error(), tt.expected) {
+				t.Fatalf("Expected an error with %q, got %v", tt.expected, err)
 			}
 		})
 	}

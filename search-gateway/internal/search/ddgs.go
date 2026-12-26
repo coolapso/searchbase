@@ -79,7 +79,7 @@ func (p *DDGSProvider) Search(ctx context.Context, req Request) (Results, error)
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		errMsg := fmt.Errorf("ddgs search provider returned status %d", resp.StatusCode)
+		errMsg := &statusError{provider: "ddgs", status: resp.StatusCode}
 		span.RecordError(errMsg)
 		span.SetStatus(codes.Error, "non-200 response")
 

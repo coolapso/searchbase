@@ -205,12 +205,15 @@ The `search-gateway` can be configured using the following environment variables
 | :--- | :--- | :--- |
 | `SEARCHBASE_PORT` | `8080` | The port the gateway listens on. |
 | `SEARCHBASE_CRAWL_WORKER_ADDRESS` | `http://localhost:8000` | The internal URL of the Crawl4AI worker or optional Lightpanda-compatible worker. |
-| `SEARCHBASE_SEARCH_PROVIDER` | `searchbase_ddg` | The default search provider to use (`searchbase_ddg`, `ddgs`, `searxng`, `brave`, `mojeek`, or `staan`). |
+| `SEARCHBASE_SEARCH_PROVIDER` | `searchbase_ddg` | The search provider to use (`searchbase_ddg`, `ddgs`, `searxng`, `brave`, `mojeek`, or `staan`), or several separated by commas, in order of preference (`staan,mojeek`). See [Using Several Providers](#using-several-providers). |
+| `SEARCHBASE_SEARCH_MODE` | `fallback` | How several providers are used: `fallback`, `round_robin`, or `aggregate`. |
+| `SEARCHBASE_SEARCH_PROVIDER_WEIGHTS` | *(empty)* | Optional. Each provider's share of searches in `round_robin` mode, e.g. `staan=3,mojeek=1`. Providers left out have a weight of 1. |
+| `SEARCHBASE_SEARCH_PROVIDER_TIMEOUT` | `5` | With several providers, how many seconds each may take before it counts as failed. |
 | `SEARCHBASE_DDGS_PROVIDER_ADDRESS` | `http://localhost:8001` | Optional. The URL to the DDGS engine, if `ddgs` provider is used. |
 | `SEARCHBASE_SEARXNG_PROVIDER_ADDRESS` | *(empty)* | Optional. The URL to the SearXNG instance, if `searxng` provider is used (e.g. `http://localhost:8080`). |
-| `SEARCHBASE_BRAVE_API_TOKEN` | *(empty)* | Required when `SEARCHBASE_SEARCH_PROVIDER=brave`. Brave Search API subscription token. |
-| `SEARCHBASE_STAAN_API_KEY` | *(empty)* | Required when `SEARCHBASE_SEARCH_PROVIDER=staan`. Staan API key. |
-| `SEARCHBASE_MOJEEK_API_KEY` | *(empty)* | Required when `SEARCHBASE_SEARCH_PROVIDER=mojeek`. Mojeek Search API key. |
+| `SEARCHBASE_BRAVE_API_TOKEN` | *(empty)* | Required when `SEARCHBASE_SEARCH_PROVIDER` includes `brave`. Brave Search API subscription token. |
+| `SEARCHBASE_STAAN_API_KEY` | *(empty)* | Required when `SEARCHBASE_SEARCH_PROVIDER` includes `staan`. Staan API key. |
+| `SEARCHBASE_MOJEEK_API_KEY` | *(empty)* | Required when `SEARCHBASE_SEARCH_PROVIDER` includes `mojeek`. Mojeek Search API key. |
 | `SEARCHBASE_ADDRESS` | *(empty)* | Optional. Used to override the base URL sent to MCP clients for SSE connections. **Reverse Proxy Note:** If deploying Searchbase behind a reverse proxy (like Traefik, Nginx, or Cloudflare Tunnels), leave this blank. The server will use relative paths, allowing the proxy to handle domain routing seamlessly. Set this only if you need to force a specific absolute URL. |
 | `SEARCHBASE_LOG_LEVEL` | `error` | Log level for structured logging (`debug`, `info`, `warn`, `error`). |
 
@@ -226,7 +229,7 @@ OpenTelemetry tracing (`SEARCHBASE_TRACING_ENABLED` and `SEARCHBASE_TRACING_ENDP
 
 ## Search Backend Options
 
-Searchbase initializes one search provider at startup through `SEARCHBASE_SEARCH_PROVIDER`.
+Searchbase initializes its search provider, or [several](#using-several-providers), at startup through `SEARCHBASE_SEARCH_PROVIDER`.
 
 | Backend | Complexity | Best For | Notes |
 | :--- | :--- | :--- | :--- |
@@ -309,7 +312,36 @@ SEARCHBASE_MOJEEK_API_KEY=your_mojeek_search_api_key
 
 This backend returns Mojeek web results as compact Searchbase results using each result's `title`, `url`, and `desc`.
 
-The `limit` request field maps to Mojeek's `t` parameter. Omit `limit` or set it to `0` to use Mojeek's default result count.
+The `limit` request field maps to Mojeek's `t` parameter. Omit `limit` or set it to `0` to use Mojeek's default result count. Your Mojeek plan caps the number of results per page.
+
+The `page` request field maps to Mojeek's `s` parameter, the position of the first result. Keep the same `limit` from one page to the next.
+
+## Using Several Providers
+
+List several providers in `SEARCHBASE_SEARCH_PROVIDER` to stop depending on one of them:
+
+```bash
+SEARCHBASE_SEARCH_PROVIDER=staan,mojeek
+SEARCHBASE_SEARCH_MODE=fallback
+SEARCHBASE_STAAN_API_KEY=your_staan_api_key
+SEARCHBASE_MOJEEK_API_KEY=your_mojeek_search_api_key
+```
+
+| Mode | What happens | Upstream searches |
+| :--- | :--- | :--- |
+| `fallback` | Providers are asked in the order you list them, until one answers. | One, plus one for each failure |
+| `round_robin` | Providers take turns, by weight if you set `SEARCHBASE_SEARCH_PROVIDER_WEIGHTS`. If the one whose turn it is fails, the others are asked. | One, plus one for each failure |
+| `aggregate` | All are asked at the same time and their results merged. If some fail, you get the others' results. | One for each provider |
+
+A provider fails when its request fails, it returns an error, or it takes longer than `SEARCHBASE_SEARCH_PROVIDER_TIMEOUT`. A search without results is an answer, not a failure. A provider that failed is tried last for 30 seconds, unless it only refused that query (for example, one that is too long).
+
+REST clients can choose per search with `mode`, or use one provider only with `provider`; see the [API Reference](/docs/api-reference/). MCP searches always use the server's mode, so an agent can't multiply your upstream searches by itself.
+
+**Merged results.** `aggregate` ranks with reciprocal rank fusion: pages found by several providers come first. URLs that differ only in `http`/`https`, `www.`, a trailing slash, the fragment, or tracking parameters count as the same page. It returns 10 results unless `limit` says otherwise. With a `timelimit`, it asks only the providers that support it; Staan ignores time limits, and Mojeek has none for a week.
+
+**Pages.** Each search is routed on its own, so with `round_robin` a second page may come from another provider than the first. Send the first response's `X-Searchbase-Providers` value as `provider` to stay with it. With `aggregate`, a page may repeat a result from an earlier one.
+
+Before you merge results, check that your providers' terms allow combining them with other sources, and remember that each provider you list can receive your queries.
 
 ## Choosing a Backend
 

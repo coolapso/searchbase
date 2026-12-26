@@ -75,6 +75,24 @@ tasks:
       SEARCHBASE_LOG_LEVEL: "{{.LOG_LEVEL}}"
       SEARCHBASE_SEARCH_PROVIDER: staan
 
+  run:multi:
+    desc: "Run the search gateway locally with staan and mojeek (MODE=fallback, round_robin or aggregate)"
+    cmds:
+      - |
+        export SEARCHBASE_STAAN_API_KEY=$(infisical secrets get --plain \
+          --domain="https://eu.infisical.com" \
+          --projectId {{.INFISICAL_PROJECT_ID}} \
+          --path staan \
+          --env prod api_key)
+        export SEARCHBASE_MOJEEK_API_KEY=$(infisical secrets get --plain \
+          --domain="https://eu.infisical.com" \
+          --projectId {{.INFISICAL_PROJECT_ID}} \
+          --env prod mojeek)
+        go run ./cmd/server/main.go
+    env:
+      SEARCHBASE_LOG_LEVEL: "{{.LOG_LEVEL}}"
+      SEARCHBASE_SEARCH_PROVIDER: staan,mojeek
+      SEARCHBASE_SEARCH_MODE: '{{.MODE | default "fallback"}}'
 
   fmt:
     desc: "Format search gateway code"

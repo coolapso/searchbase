@@ -33,9 +33,9 @@ func main() {
 		log.Fatalf("failed to create logger: %v\n", err)
 	}
 
-	searchProvider, err := search.NewProvider(s.SearchProvider())
+	searchProvider, err := search.NewRouter(s.Search())
 	if err != nil {
-		log.Fatalf("failed to create search provider: %v\n", err)
+		log.Fatalf("failed to create search providers: %v\n", err)
 	}
 
 	scraperClient := scraper.NewScraperClient(s.CrawlWorkerAddress())
@@ -68,8 +68,8 @@ func main() {
 
 	logger.Info("Starting searchbase Gateway",
 		"port", s.Port(),
-		"search_backend", s.SearchProvider().Name(),
-		"search_provider_address", s.SearchProvider().Address(),
+		"search_providers", s.Search().ProviderNames(),
+		"search_mode", s.Search().Mode(),
 		"crawl_worker", s.CrawlWorkerAddress(),
 		"mcp_heartbeat_enabled", s.Mcp().HeartbeatEnabled(),
 		"mcp_heartbeat_interval", s.Mcp().HeartbeatInterval(),

@@ -103,7 +103,7 @@ func TestStaanConfiguredProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	provider, err := NewProvider(s.SearchProvider())
+	provider, err := NewProvider(s.Search().Providers()[0])
 	if err != nil {
 		t.Fatal(err)
 	}

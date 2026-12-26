@@ -57,7 +57,7 @@ func (p *DuckDuckGoProvider) Search(ctx context.Context, sr Request) (Results, e
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		errMsg := fmt.Errorf("searchbase_ddg search provider returned status %d", resp.StatusCode)
+		errMsg := &statusError{provider: "searchbase_ddg", status: resp.StatusCode}
 		span.RecordError(errMsg)
 		span.SetStatus(codes.Error, "non-200 response")
 		return nil, errMsg
