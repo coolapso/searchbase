@@ -31,7 +31,7 @@ tasks:
     cmds:
       - |
         git fetch --tags
-        version=$(git describe --tags --always --dirty="-dev")
+        version=$(../scripts/image-version.sh)
         name={{.CONTAINER_REGISTRY}}/{{.NAME}}
-        docker buildx build --push --platform linux/amd64,linux/arm64 -t ${name}:latest -t ${name}:${version#v} -f Containerfile .
+        docker buildx build --push --platform linux/amd64,linux/arm64 -t ${name}:latest -t ${name}:${version} -f Containerfile .
 

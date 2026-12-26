@@ -68,6 +68,10 @@ The root `container:build`, `container:build:all`, and `container:push` tasks
 include the Lightpanda worker. The release workflow publishes versioned
 images from a semantic release tag.
 
+Outside a release tag, `container:push` tags images as a pre-release of the next
+patch version, such as `1.5.8-dev.5.ga5c781f` for five commits after `v1.5.7`.
+Builds with uncommitted changes end in `.dirty`.
+
 Run `task lightpanda:update` from the repository root to check for a newer
 stable Lightpanda release, update the worker's Containerfile pin, and commit
 the change on the current branch as `build(lightpanda): bump to v<version>`.
