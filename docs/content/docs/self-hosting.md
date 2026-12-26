@@ -216,7 +216,6 @@ The `search-gateway` can be configured using the following environment variables
 | `SEARCHBASE_MOJEEK_API_KEY` | *(empty)* | Required when `SEARCHBASE_SEARCH_PROVIDER` includes `mojeek`. Mojeek Search API key. |
 | `SEARCHBASE_ADDRESS` | *(empty)* | Optional. Used to override the base URL sent to MCP clients for SSE connections. **Reverse Proxy Note:** If deploying Searchbase behind a reverse proxy (like Traefik, Nginx, or Cloudflare Tunnels), leave this blank. The server will use relative paths, allowing the proxy to handle domain routing seamlessly. Set this only if you need to force a specific absolute URL. |
 | `SEARCHBASE_LOG_LEVEL` | `error` | Log level for structured logging (`debug`, `info`, `warn`, `error`). |
-
 | `SEARCHBASE_MCP_HEARTBEAT_ENABLED` | `false` | Send periodic MCP heartbeat pings on the SSE and Streamable HTTP transports. Off unless explicitly set to `true`, so existing deployments keep the current behavior. Enable it when MCP clients drop idle connections, for example the reference MCP SSE client, which closes the stream after its default 300s read timeout. |
 | `SEARCHBASE_MCP_HEARTBEAT_INTERVAL` | `60` | Heartbeat interval in seconds. Only used when `SEARCHBASE_MCP_HEARTBEAT_ENABLED=true`. Minimum accepted value is `15`; a lower value fails startup instead of hammering the gateway and its host with excessively frequent pings. |
 | `SEARCHBASE_TRACING_ENABLED` | `false` | Enable OpenTelemetry distributed tracing. (Experimental) |
@@ -334,6 +333,8 @@ SEARCHBASE_MOJEEK_API_KEY=your_mojeek_search_api_key
 | `fallback` | Providers are asked in the order you list them, until one answers. | One, plus one for each failure |
 | `round_robin` | Providers take turns, by weight if you set `SEARCHBASE_SEARCH_PROVIDER_WEIGHTS`. If the one whose turn it is fails, the others are asked. | One, plus one for each failure |
 | `aggregate` | All are asked at the same time and their results merged. If some fail, you get the others' results. | One for each provider |
+
+**Which mode to use.** Start with `fallback`: a search costs one upstream search, and your best provider answers unless it fails. Use `round_robin` to share searches between providers, for example to stay within their quotas. Use `aggregate` when you want more varied sources; the merged list isn't necessarily better than your best provider's own.
 
 A provider fails when its request fails, it returns an error, or it takes longer than `SEARCHBASE_SEARCH_PROVIDER_TIMEOUT`. A search without results is an answer, not a failure. A provider that failed is tried last for 30 seconds, unless it only refused that query (for example, one that is too long).
 
