@@ -27,6 +27,18 @@ type Response struct {
 	Providers []string
 }
 
+// Detailed searches with any provider, and says which providers answered if it
+// is one that knows, as the Router does.
+func Detailed(ctx context.Context, provider SearchProvider, req Request) (Response, error) {
+	if detailed, ok := provider.(interface {
+		SearchDetailed(context.Context, Request) (Response, error)
+	}); ok {
+		return detailed.SearchDetailed(ctx, req)
+	}
+	results, err := provider.Search(ctx, req)
+	return Response{Results: results}, err
+}
+
 // Router is the SearchProvider that spreads searches over the configured
 // providers. With a single provider it only passes searches on to it.
 type Router struct {

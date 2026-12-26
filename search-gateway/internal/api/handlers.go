@@ -56,11 +56,6 @@ func NewAPIServer(provider search.SearchProvider, scraperClient *scraper.Scraper
 // commas, for callers that treat an aggregated search differently.
 const providersHeader = "X-Searchbase-Providers"
 
-// detailedSearcher is a search provider that says which providers answered.
-type detailedSearcher interface {
-	SearchDetailed(ctx context.Context, req search.Request) (search.Response, error)
-}
-
 // RegisterRoutes mounts the versioned REST API routes.
 func (s *APIServer) RegisterRoutes(r *gin.RouterGroup) {
 	r.POST("/search", s.HandleSearch)
@@ -118,7 +113,7 @@ func (s *APIServer) HandleSearch(c *gin.Context) {
 
 	req.Normalize()
 
-	resp, err := s.search(c.Request.Context(), req)
+	resp, err := search.Detailed(c.Request.Context(), s.SearchProvider, req)
 	var requestErr *search.RequestError
 	if errors.As(err, &requestErr) {
 		c.JSON(http.StatusBadRequest, ErrorResponse{Error: requestErr.Error()})
@@ -134,14 +129,6 @@ func (s *APIServer) HandleSearch(c *gin.Context) {
 		c.Header(providersHeader, strings.Join(resp.Providers, ","))
 	}
 	c.JSON(http.StatusOK, resp.Results)
-}
-
-func (s *APIServer) search(ctx context.Context, req search.Request) (search.Response, error) {
-	if detailed, ok := s.SearchProvider.(detailedSearcher); ok {
-		return detailed.SearchDetailed(ctx, req)
-	}
-	results, err := s.SearchProvider.Search(ctx, req)
-	return search.Response{Results: results}, err
 }
 
 // @Summary Get a website content

@@ -335,11 +335,11 @@ SEARCHBASE_MOJEEK_API_KEY=your_mojeek_search_api_key
 
 A provider fails when its request fails, it returns an error, or it takes longer than `SEARCHBASE_SEARCH_PROVIDER_TIMEOUT`. A search without results is an answer, not a failure. A provider that failed is tried last for 30 seconds, unless it only refused that query (for example, one that is too long).
 
-REST clients can choose per search with `mode`, or use one provider only with `provider`; see the [API Reference](/docs/api-reference/). MCP searches always use the server's mode, so an agent can't multiply your upstream searches by itself.
+Each search can choose its own `mode`, or use one provider only with `provider`, through REST or the MCP `web_search` tool; see the [API Reference](/docs/api-reference/). An agent can therefore ask for `aggregate` by itself, which costs one upstream search for each provider.
 
 **Merged results.** `aggregate` ranks with reciprocal rank fusion: pages found by several providers come first. URLs that differ only in `http`/`https`, `www.`, a trailing slash, the fragment, or tracking parameters count as the same page. It returns 10 results unless `limit` says otherwise. With a `timelimit`, it asks only the providers that support it; Staan ignores time limits, and Mojeek has none for a week.
 
-**Pages.** Each search is routed on its own, so with `round_robin` a second page may come from another provider than the first. Send the first response's `X-Searchbase-Providers` value as `provider` to stay with it. With `aggregate`, a page may repeat a result from an earlier one.
+**Pages.** Each search is routed on its own, so with `round_robin` a second page may come from another provider than the first. Send the provider that answered the first (the `X-Searchbase-Providers` header, or the `Providers` line in MCP) as `provider` to stay with it. With `aggregate`, a page may repeat a result from an earlier one.
 
 Before you merge results, check that your providers' terms allow combining them with other sources, and remember that each provider you list can receive your queries.
 

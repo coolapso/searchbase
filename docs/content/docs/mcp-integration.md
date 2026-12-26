@@ -14,7 +14,7 @@ Using Searchbase Cloud? The [Cloud Quickstart](https://searchbase.md/start#mcp) 
 
 ## Available Tools
 
-- `web_search`: Search the live web and return compact search results.
+- `web_search`: Search the live web and return compact search results. It takes the same options as [REST search](/docs/api-reference/), including `provider` and `mode`.
 - `fetch_url`: Fetch one exact URL and return its content as Markdown.
 
 ## OpenWebUI

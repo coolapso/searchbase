@@ -7,9 +7,12 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/coolapso/searchbase/search-gateway/internal/api"
 	"github.com/coolapso/searchbase/search-gateway/internal/scraper"
 	"github.com/coolapso/searchbase/search-gateway/internal/search"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -182,5 +185,63 @@ func TestFetchToolFailureCategories(t *testing.T) {
 		if text != "Failed to fetch URL: "+expected {
 			t.Fatalf("unsafe or unexpected tool error %q", text)
 		}
+	}
+}
+
+// The tools offer what the REST API does: an option added to one belongs in both.
+func TestToolsMatchREST(t *testing.T) {
+	srv := NewServer(&MockSearchProvider{}, scraper.NewScraperClient("http://example.com"), slog.Default())
+
+	for tool, request := range map[string]any{"web_search": search.Request{}, "fetch_url": api.FetchRequest{}} {
+		var rest, offered []string
+		for _, field := range reflect.VisibleFields(reflect.TypeOf(request)) {
+			name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+			rest = append(rest, name)
+		}
+		for name := range srv.McpServer.GetTool(tool).Tool.InputSchema.Properties {
+			offered = append(offered, name)
+		}
+		slices.Sort(rest)
+		slices.Sort(offered)
+		if !slices.Equal(rest, offered) {
+			t.Errorf("%s offers %v, REST offers %v", tool, offered, rest)
+		}
+	}
+}
+
+type detailedMockProvider struct {
+	MockSearchProvider
+	got  search.Request
+	resp search.Response
+	err  error
+}
+
+func (m *detailedMockProvider) SearchDetailed(_ context.Context, req search.Request) (search.Response, error) {
+	m.got = req
+	return m.resp, m.err
+}
+
+func TestHandleWebSearchProviders(t *testing.T) {
+	provider := &detailedMockProvider{resp: search.Response{Providers: []string{"staan", "mojeek"}}}
+	srv := NewServer(provider, scraper.NewScraperClient("http://example.com"), slog.Default())
+	req := mcp.CallToolRequest{Params: mcp.CallToolParams{
+		Name:      "web_search",
+		Arguments: map[string]any{"query": "q", "provider": "mojeek", "mode": "aggregate"},
+	}}
+
+	res, err := srv.HandleWebSearch(context.Background(), req)
+	if err != nil || res.IsError {
+		t.Fatalf("Expected success, got %v %v", res, err)
+	}
+	if provider.got.Provider != "mojeek" || provider.got.Mode != "aggregate" {
+		t.Errorf("Expected provider and mode to reach the search, got %+v", provider.got)
+	}
+	if text := res.Content[0].(mcp.TextContent).Text; !strings.Contains(text, "**Providers:** staan,mojeek") {
+		t.Errorf("Expected the providers that answered, got %q", text)
+	}
+
+	provider.err = &search.RequestError{}
+	if res, err := srv.HandleWebSearch(context.Background(), req); err != nil || !res.IsError {
+		t.Errorf("Expected a tool error the model can react to, got %v %v", res, err)
 	}
 }

@@ -29,8 +29,8 @@ You can also build your own scripts or use LangChain / LlamaIndex by hitting the
 - `timelimit`: Time limit for the search (`"d"`=day, `"w"`=week, `"m"`=month, `"y"`=year). Leave empty for no limit.
 - `safesearch`: Safe search filtering (`"on"`, `"moderate"`, `"off"`). Defaults to `"moderate"`.
 - `page`: The page number of results to fetch. Defaults to `1`.
-- `provider`: Use only this one of the server's configured providers (e.g., `"mojeek"`), with no fallback to another. REST only.
-- `mode`: How to use the configured providers for this search: `"fallback"`, `"round_robin"`, or `"aggregate"`. Defaults to the server's `SEARCHBASE_SEARCH_MODE`. Ignored when `provider` is set. REST only. See [Using Several Providers](/docs/self-hosting/#using-several-providers).
+- `provider`: Use only this one of the server's configured providers (e.g., `"mojeek"`), with no fallback to another.
+- `mode`: How to use the configured providers for this search: `"fallback"`, `"round_robin"`, or `"aggregate"`. Defaults to the server's `SEARCHBASE_SEARCH_MODE`. Ignored when `provider` is set. See [Using Several Providers](/docs/self-hosting/#using-several-providers).
 
 Staan supports `region` values `us-en`, `fr-fr`, and `de-de`; empty and other values use `us-en`, because Staan has no worldwide market and would otherwise default to `fr-fr`. It returns ten results per page and truncates smaller positive `limit` values locally. Pages above 4 cap at 4; nonpositive pages use page 1. Staan ignores `engine`, `timelimit`, and `safesearch`. Queries over 400 characters are rejected upstream (REST 502). These mappings also apply to MCP `web_search`.
 
@@ -45,7 +45,7 @@ Staan supports `region` values `us-en`, `fr-fr`, and `de-de`; empty and other va
 ]
 ```
 
-The `X-Searchbase-Providers` response header names the providers that answered, separated by commas (e.g., `staan,mojeek`).
+The `X-Searchbase-Providers` response header names the providers that answered, separated by commas (e.g., `staan,mojeek`). MCP `web_search` takes the same parameters and ends its results with a `Providers` line instead.
 
 **Errors:**
 - `400`: Invalid request payload, missing `query`, or a `provider` or `mode` this server does not have.
