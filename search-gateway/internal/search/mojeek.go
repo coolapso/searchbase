@@ -24,6 +24,9 @@ type MojeekProvider struct {
 	apiKey  string
 }
 
+// mojeekPageSize is the number of results Mojeek returns when t is not set.
+const mojeekPageSize = 10
+
 type mojeekResult struct {
 	URL   string `json:"url"`
 	Title string `json:"title"`
@@ -35,6 +38,9 @@ type mojeekResponse struct {
 }
 
 type mojeekSearchResponse struct {
+	// Status is "OK", or "ERROR: <message>", for example when the plan's daily
+	// limit is reached.
+	Status  string         `json:"status"`
 	Results []mojeekResult `json:"results"`
 }
 
@@ -95,7 +101,16 @@ func (p *MojeekProvider) Search(ctx context.Context, req Request) (Results, erro
 		return nil, errMsg
 	}
 
-	var results Results
+	// Mojeek reports some failures in the body. Without this check an exhausted
+	// plan would look like a search without results.
+	if strings.HasPrefix(strings.ToUpper(parsedResp.Response.Status), "ERROR") {
+		errMsg := fmt.Errorf("mojeek search provider returned an error")
+		span.RecordError(errMsg)
+		span.SetStatus(codes.Error, "error status in response")
+		return nil, errMsg
+	}
+
+	results := make(Results, 0, len(parsedResp.Response.Results))
 	for _, r := range parsedResp.Response.Results {
 		results = append(results, Result{
 			Title:   r.Title,
@@ -121,6 +136,15 @@ func (p *MojeekProvider) newRequest(ctx context.Context, req Request) (*http.Req
 
 	if req.Limit != 0 {
 		q.Set("t", strconv.Itoa(req.Limit))
+	}
+
+	// s is the 1-based position of the first result.
+	if req.Page > 1 {
+		perPage := mojeekPageSize
+		if req.Limit > 0 {
+			perPage = req.Limit
+		}
+		q.Set("s", strconv.Itoa((req.Page-1)*perPage+1))
 	}
 
 	switch req.TimeLimit {

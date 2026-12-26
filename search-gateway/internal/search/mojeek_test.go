@@ -78,6 +78,44 @@ func TestMojeekProvider_Search_Success(t *testing.T) {
 	}
 }
 
+func TestMojeekProvider_Search_ErrorStatusInBody(t *testing.T) {
+	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"response":{"status":"ERROR: Daily Limit Reached"}}`))
+	}))
+	defer mockServer.Close()
+
+	provider := NewMojeekProvider("foo")
+	provider.address = mockServer.URL
+
+	_, err := provider.Search(context.Background(), Request{Query: "test"})
+	if err == nil || err.Error() != "mojeek search provider returned an error" {
+		t.Fatalf("Expected safe provider error, got %v", err)
+	}
+}
+
+func TestMojeekProvider_NewRequest_Page(t *testing.T) {
+	tests := []struct {
+		page, limit int
+		want        string
+	}{
+		{page: 0, want: ""},
+		{page: 1, want: ""},
+		{page: 2, want: "11"},
+		{page: 3, limit: 5, want: "11"},
+	}
+
+	provider := NewMojeekProvider("foo")
+	for _, tt := range tests {
+		req, err := provider.newRequest(context.Background(), Request{Query: "test", Page: tt.page, Limit: tt.limit})
+		if err != nil {
+			t.Fatalf("Unexpected error: %v", err)
+		}
+		if got := req.URL.Query().Get("s"); got != tt.want {
+			t.Errorf("Page %d with limit %d: expected s=%q, got %q", tt.page, tt.limit, tt.want, got)
+		}
+	}
+}
+
 func TestMojeekProvider_Search_ErrorResponse(t *testing.T) {
 	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
