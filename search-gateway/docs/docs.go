@@ -201,10 +201,12 @@ const docTemplate = `{
             ],
             "properties": {
                 "js_render": {
+                    "description": "Whether to use a headless browser to execute JavaScript",
                     "type": "boolean",
                     "example": false
                 },
                 "url": {
+                    "description": "The exact URL of the webpage to fetch",
                     "type": "string",
                     "example": "https://example.com"
                 }
@@ -234,14 +236,17 @@ const docTemplate = `{
             ],
             "properties": {
                 "engine": {
+                    "description": "The search engine to query (e.g., 'google', 'duckduckgo'). Defaults to 'auto' (all engines). Note: Only applies if the server uses the 'ddgs' or 'searxng' provider.",
                     "type": "string",
                     "example": "auto"
                 },
                 "limit": {
+                    "description": "Optional upper bound for returned search results. Omit or set to 0 to use the provider or search engine default.",
                     "type": "integer",
                     "example": 3
                 },
                 "mode": {
+                    "description": "How to use the configured providers, for this search: 'fallback', 'round_robin' or 'aggregate'. Omit to use the server's search mode. Ignored when provider is set.",
                     "type": "string",
                     "enum": [
                         "fallback",
@@ -251,26 +256,32 @@ const docTemplate = `{
                     "example": "fallback"
                 },
                 "page": {
+                    "description": "The page number of results to fetch. Staan uses pages 1-4, caps higher values at 4, and treats omitted or nonpositive values as page 1.",
                     "type": "integer",
                     "example": 1
                 },
                 "provider": {
+                    "description": "Use only this configured provider, with no fallback to another. Omit to use the server's search mode.",
                     "type": "string",
                     "example": "staan"
                 },
                 "query": {
+                    "description": "The search query to look for",
                     "type": "string",
                     "example": "who is the president"
                 },
                 "region": {
+                    "description": "The region to search in (e.g., 'wt-wt', 'us-en'). Staan supports us-en, fr-fr, de-de; other values use us-en.",
                     "type": "string",
                     "example": "wt-wt"
                 },
                 "safesearch": {
+                    "description": "Safe search filtering ('on', 'moderate', 'off'). Ignored by Staan.",
                     "type": "string",
                     "example": "moderate"
                 },
                 "timelimit": {
+                    "description": "Time limit for the search ('d' for day, 'w' for week, 'm' for month, 'y' for year). Leave empty for no limit. Ignored by Staan.",
                     "type": "string",
                     "example": "d"
                 }

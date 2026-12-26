@@ -7,9 +7,11 @@ definitions:
   api.FetchRequest:
     properties:
       js_render:
+        description: Whether to use a headless browser to execute JavaScript
         example: false
         type: boolean
       url:
+        description: The exact URL of the webpage to fetch
         example: https://example.com
         type: string
     required:
@@ -29,12 +31,20 @@ definitions:
   search.Request:
     properties:
       engine:
+        description: 'The search engine to query (e.g., ''google'', ''duckduckgo'').
+          Defaults to ''auto'' (all engines). Note: Only applies if the server uses
+          the ''ddgs'' or ''searxng'' provider.'
         example: auto
         type: string
       limit:
+        description: Optional upper bound for returned search results. Omit or set
+          to 0 to use the provider or search engine default.
         example: 3
         type: integer
       mode:
+        description: 'How to use the configured providers, for this search: ''fallback'',
+          ''round_robin'' or ''aggregate''. Omit to use the server''s search mode.
+          Ignored when provider is set.'
         enum:
         - fallback
         - round_robin
@@ -42,21 +52,31 @@ definitions:
         example: fallback
         type: string
       page:
+        description: The page number of results to fetch. Staan uses pages 1-4, caps
+          higher values at 4, and treats omitted or nonpositive values as page 1.
         example: 1
         type: integer
       provider:
+        description: Use only this configured provider, with no fallback to another.
+          Omit to use the server's search mode.
         example: staan
         type: string
       query:
+        description: The search query to look for
         example: who is the president
         type: string
       region:
+        description: The region to search in (e.g., 'wt-wt', 'us-en'). Staan supports
+          us-en, fr-fr, de-de; other values use us-en.
         example: wt-wt
         type: string
       safesearch:
+        description: Safe search filtering ('on', 'moderate', 'off'). Ignored by Staan.
         example: moderate
         type: string
       timelimit:
+        description: Time limit for the search ('d' for day, 'w' for week, 'm' for
+          month, 'y' for year). Leave empty for no limit. Ignored by Staan.
         example: d
         type: string
     required:

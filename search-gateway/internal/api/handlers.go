@@ -19,8 +19,10 @@ import (
 
 // FetchRequest is the public REST payload for extracting one known URL.
 type FetchRequest struct {
-	URL      string `json:"url" binding:"required" example:"https://example.com" description:"The exact URL of the webpage to fetch"`
-	JSRender bool   `json:"js_render" example:"false" description:"Whether to use a headless browser to execute JavaScript"`
+	// The exact URL of the webpage to fetch
+	URL string `json:"url" binding:"required" example:"https://example.com"`
+	// Whether to use a headless browser to execute JavaScript
+	JSRender bool `json:"js_render" example:"false"`
 }
 
 // FetchResponse is the public REST response returned after URL extraction.
