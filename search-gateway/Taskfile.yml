@@ -6,7 +6,7 @@ vars:
   CONTAINER_REGISTRY: "ghcr.io/coolapso/searchbase"
   REPOSITORY: "github.com/coolapso/searchbase"
   INFISICAL_PROJECT_ID: "4f12d18e-e075-4a6c-ba6c-367bec3e62e7"
-  # The searchbase project, which has the Staan keys.
+  # The searchbase project, which has the Staan and Mojeek keys.
   SEARCHBASE_INFISICAL_PROJECT_ID: "7b164ffd-8588-43f9-8c98-291204864d4d"
 
 
@@ -56,8 +56,9 @@ tasks:
       - |
         export SEARCHBASE_MOJEEK_API_KEY=$(infisical secrets get --plain \
           --domain="https://eu.infisical.com" \
-          --projectId {{.INFISICAL_PROJECT_ID}} \
-          --env prod mojeek)
+          --projectId {{.SEARCHBASE_INFISICAL_PROJECT_ID}} \
+          --path /mojeek \
+          --env local API_KEY)
         go run ./cmd/server/main.go
     env:
       SEARCHBASE_LOG_LEVEL: "{{.LOG_LEVEL}}"
@@ -88,8 +89,9 @@ tasks:
           --env local API_KEY)
         export SEARCHBASE_MOJEEK_API_KEY=$(infisical secrets get --plain \
           --domain="https://eu.infisical.com" \
-          --projectId {{.INFISICAL_PROJECT_ID}} \
-          --env prod mojeek)
+          --projectId {{.SEARCHBASE_INFISICAL_PROJECT_ID}} \
+          --path /mojeek \
+          --env local API_KEY)
         go run ./cmd/server/main.go
     env:
       SEARCHBASE_LOG_LEVEL: "{{.LOG_LEVEL}}"
