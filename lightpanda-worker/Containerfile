@@ -8,7 +8,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 
 # The official image contains the glibc-linked Lightpanda binary and tini.
 # Pin an upstream release by its multi-architecture index digest.
-FROM lightpanda/browser:1.0.11@sha256:a289d34334a95307e8143d3925cd1d5fe80c55321d0daac00dafba535147bb8d
+FROM lightpanda/browser:1.0.12@sha256:3daa6aff6c77adec33f1c6421468e58b0ea57d39a1be5fdc67389d2bb7c0ac42
 COPY --from=builder /lightpanda-worker /usr/local/bin/lightpanda-worker
 ENV LIGHTPANDA_DISABLE_TELEMETRY=true \
     LIGHTPANDA_DISABLE_CORE_DUMP=1 \
